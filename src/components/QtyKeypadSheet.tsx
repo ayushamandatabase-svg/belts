@@ -23,10 +23,13 @@ export function QtyKeypadSheet({
   const [qtyStr, setQtyStr] = useState('1');
   const [discStr, setDiscStr] = useState('');
   const [showDiscEdit, setShowDiscEdit] = useState(false);
+  // Track whether user has touched keypad yet so first digit replaces default "1"
+  const [pristine, setPristine] = useState(true);
 
   useEffect(() => {
     if (item) {
       setQtyStr(existingQtyInCart > 0 ? String(existingQtyInCart) : '1');
+      setPristine(true);
       if (existingLineDiscount !== undefined && existingLineDiscount !== null) {
         setDiscStr(String(existingLineDiscount));
         setShowDiscEdit(true);
@@ -49,23 +52,6 @@ export function QtyKeypadSheet({
   const qty = Math.max(0, parseInt(qtyStr || '0', 10) || 0);
   const lineAmount = netRate * qty;
   const exceedsStock = qty > item.stockQty;
-
-  const pressDigit = (d: string) => {
-    setQtyStr((prev) => {
-      if (prev === '0' || (prev === '1' && d !== '0' && prev.length === 1 && existingQtyInCart === 0 && qtyStr === '1')) {
-        // First digit replaces default "1" for ultra-fast counter typing
-        return d;
-      }
-      if (prev.length >= 5) return prev;
-      return prev + d;
-    });
-  };
-
-  // Track whether user has touched keypad yet so first digit replaces default "1"
-  const [pristine, setPristine] = useState(true);
-  useEffect(() => {
-    setPristine(true);
-  }, [item]);
 
   const handleDigit = (d: string) => {
     if (pristine) {
@@ -95,9 +81,6 @@ export function QtyKeypadSheet({
     if (qty <= 0) return;
     onConfirm(item, qty, parsedOverride);
   };
-
-  // suppress unused warning
-  void pressDigit;
 
   const sourceLabel =
     source === 'line' ? 'line override' : source === 'item' ? 'item disc' : `${item.category} default`;

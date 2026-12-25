@@ -131,8 +131,8 @@ export function RateUpdateView({
     setError(null);
     setDiffRows(null);
 
-    if (file.size > 15 * 1024 * 1024) {
-      setError('File must be under 15 MB.');
+    if (file.size > 3 * 1024 * 1024) {
+      setError('File must be under 3 MB for upload. Please compress the PDF and try again.');
       return;
     }
 
@@ -159,9 +159,16 @@ export function RateUpdateView({
         }),
       });
 
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data?.error || 'Could not extract prices from file.');
+      const contentType = res.headers.get('content-type') || '';
+      const data = contentType.includes('application/json') ? await res.json() : null;
+      if (!res.ok || !data) {
+        const fallback =
+          res.status === 413
+            ? 'File is too large. Please upload a PDF under 3 MB.'
+            : res.status === 504
+            ? 'Reading the PDF timed out. Try a smaller file or fewer pages.'
+            : 'Could not extract prices from file.';
+        throw new Error(data?.error || fallback);
       }
 
       setExtractedTitle(data.priceListTitle || file.name.replace(/\.[^.]+$/, ''));
