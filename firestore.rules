@@ -1,0 +1,206 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Validation Blueprints
+    function isValidSettings(data) {
+      return data.keys().hasAll([
+          'firmName', 'address', 'mobile', 'gstin', 'gstEnabled',
+          'gstPct', 'nextQuotationSeq', 'seededFromPdf', 'priceListLabel', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'firmName', 'address', 'mobile', 'gstin', 'gstEnabled',
+          'gstPct', 'nextQuotationSeq', 'seededFromPdf', 'priceListLabel', 'updatedAt'
+        ])
+        && data.firmName is string && data.firmName.size() >= 1 && data.firmName.size() <= 120
+        && data.address is string && data.address.size() <= 400
+        && data.mobile is string && data.mobile.size() <= 30
+        && data.gstin is string && data.gstin.size() <= 30
+        && data.gstEnabled is bool
+        && data.gstPct is number && data.gstPct >= 0 && data.gstPct <= 100
+        && data.nextQuotationSeq is int && data.nextQuotationSeq >= 1 && data.nextQuotationSeq <= 10000000
+        && data.seededFromPdf is bool
+        && data.priceListLabel is string && data.priceListLabel.size() <= 160
+        && data.updatedAt is string && data.updatedAt.size() <= 40;
+    }
+
+    function isValidCategory(data) {
+      return data.keys().hasAll(['id', 'name', 'defaultDiscount', 'sortOrder'])
+        && data.keys().hasOnly(['id', 'name', 'defaultDiscount', 'sortOrder'])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 40
+        && data.defaultDiscount is number && data.defaultDiscount >= 0 && data.defaultDiscount <= 100
+        && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 10000;
+    }
+
+    function isValidBeltItem(data) {
+      return data.keys().hasAll(['id', 'category', 'size', 'sizeNum', 'listPrice', 'stockQty', 'lowStockLevel'])
+        && data.keys().hasOnly(['id', 'category', 'size', 'sizeNum', 'listPrice', 'stockQty', 'lowStockLevel', 'itemDiscount', 'note', 'updatedAt'])
+        && isValidId(data.id)
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 40
+        && data.size is string && data.size.size() >= 1 && data.size.size() <= 40
+        && data.sizeNum is number && data.sizeNum >= 0 && data.sizeNum <= 1000000
+        && data.listPrice is number && data.listPrice >= 0 && data.listPrice <= 10000000
+        && data.stockQty is number && data.stockQty >= -1000000 && data.stockQty <= 10000000
+        && data.lowStockLevel is number && data.lowStockLevel >= 0 && data.lowStockLevel <= 100000
+        && (!('itemDiscount' in data) || data.itemDiscount == null || (data.itemDiscount is number && data.itemDiscount >= 0 && data.itemDiscount <= 100))
+        && (!('note' in data) || data.note == null || (data.note is string && data.note.size() <= 200))
+        && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 40));
+    }
+
+    function isValidQuotation(data) {
+      return data.keys().hasAll([
+          'id', 'number', 'seq', 'date', 'customerName', 'customerMobile',
+          'lines', 'subtotal', 'gstEnabled', 'gstPct', 'gstAmount', 'total',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'number', 'seq', 'date', 'customerName', 'customerMobile',
+          'lines', 'subtotal', 'gstEnabled', 'gstPct', 'gstAmount', 'total',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.number is string && data.number.size() >= 1 && data.number.size() <= 30
+        && data.seq is int && data.seq >= 1 && data.seq <= 10000000
+        && data.date is string && data.date.size() <= 40
+        && data.customerName is string && data.customerName.size() <= 140
+        && data.customerMobile is string && data.customerMobile.size() <= 30
+        && data.lines is list && data.lines.size() >= 1 && data.lines.size() <= 150
+        && data.lines[0] is map
+        && data.subtotal is number && data.subtotal >= 0 && data.subtotal <= 100000000
+        && data.gstEnabled is bool
+        && data.gstPct is number && data.gstPct >= 0 && data.gstPct <= 100
+        && data.gstAmount is number && data.gstAmount >= 0 && data.gstAmount <= 100000000
+        && data.total is number && data.total >= 0 && data.total <= 100000000
+        && (data.status == 'saved' || data.status == 'cancelled')
+        && data.createdAt is string && data.createdAt.size() <= 40
+        && data.updatedAt is string && data.updatedAt.size() <= 40;
+    }
+
+    function isValidStockHistoryEntry(data) {
+      return data.keys().hasAll([
+          'id', 'itemId', 'category', 'size', 'qtyChange',
+          'previousQty', 'newQty', 'reason', 'note', 'quotationNumber', 'date'
+        ])
+        && data.keys().hasOnly([
+          'id', 'itemId', 'category', 'size', 'qtyChange',
+          'previousQty', 'newQty', 'reason', 'note', 'quotationNumber', 'date'
+        ])
+        && isValidId(data.id)
+        && data.itemId is string && data.itemId.size() >= 1 && data.itemId.size() <= 80
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 40
+        && data.size is string && data.size.size() >= 1 && data.size.size() <= 40
+        && data.qtyChange is number && data.qtyChange >= -1000000 && data.qtyChange <= 1000000
+        && data.previousQty is number && data.previousQty >= -1000000 && data.previousQty <= 10000000
+        && data.newQty is number && data.newQty >= -1000000 && data.newQty <= 10000000
+        && (data.reason in ['quotation_saved', 'quotation_edited', 'quotation_cancelled', 'stock_in', 'stock_adjust', 'bulk_entry'])
+        && data.note is string && data.note.size() <= 240
+        && (data.quotationNumber == null || (data.quotationNumber is string && data.quotationNumber.size() <= 30))
+        && data.date is string && data.date.size() <= 40;
+    }
+
+    // Owner-scoped workspace collections
+    match /users/{userId} {
+      allow get, create, update, delete: if false;
+
+      match /meta/settings {
+        allow get: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidSettings(incoming());
+        allow update: if isOwner(userId)
+          && isValidSettings(incoming())
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'firmName', 'address', 'mobile', 'gstin', 'gstEnabled',
+            'gstPct', 'nextQuotationSeq', 'seededFromPdf', 'priceListLabel', 'updatedAt'
+          ]);
+        allow delete: if false;
+      }
+
+      match /categories/{categoryId} {
+        allow get: if isOwner(userId) && isValidId(categoryId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(categoryId) && isValidCategory(incoming()) && incoming().id == categoryId;
+        allow update: if isOwner(userId)
+          && isValidId(categoryId)
+          && isValidCategory(incoming())
+          && incoming().id == existing().id
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'defaultDiscount', 'sortOrder']);
+        allow delete: if isOwner(userId) && isValidId(categoryId);
+      }
+
+      match /items/{itemId} {
+        allow get: if isOwner(userId) && isValidId(itemId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(itemId) && isValidBeltItem(incoming()) && incoming().id == itemId;
+        allow update: if isOwner(userId)
+          && isValidId(itemId)
+          && isValidBeltItem(incoming())
+          && incoming().id == existing().id
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'category', 'size', 'sizeNum', 'listPrice', 'stockQty',
+            'lowStockLevel', 'itemDiscount', 'note', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(itemId);
+      }
+
+      match /quotations/{quotationId} {
+        allow get: if isOwner(userId) && isValidId(quotationId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId)
+          && isValidId(quotationId)
+          && isValidQuotation(incoming())
+          && incoming().id == quotationId
+          && incoming().status == 'saved';
+        // Terminal state protection: once cancelled, a quotation cannot be modified
+        allow update: if isOwner(userId)
+          && isValidId(quotationId)
+          && isValidQuotation(incoming())
+          && existing().status == 'saved'
+          && incoming().id == existing().id
+          && incoming().number == existing().number
+          && incoming().seq == existing().seq
+          && incoming().createdAt == existing().createdAt
+          && (
+            (incoming().status == 'cancelled' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+            || (incoming().status == 'saved' && incoming().diff(existing()).affectedKeys().hasOnly([
+              'date', 'customerName', 'customerMobile', 'lines',
+              'subtotal', 'gstEnabled', 'gstPct', 'gstAmount', 'total', 'updatedAt'
+            ]))
+          );
+        allow delete: if false;
+      }
+
+      match /stockHistory/{entryId} {
+        allow get: if isOwner(userId) && isValidId(entryId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(entryId) && isValidStockHistoryEntry(incoming()) && incoming().id == entryId;
+        allow update, delete: if false;
+      }
+    }
+  }
+}

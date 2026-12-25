@@ -1,0 +1,116 @@
+{
+  "entities": {
+    "FirmSettings": {
+      "title": "FirmSettings",
+      "description": "Firm branding, GST config, and quotation sequence for MD SALES CORPORATION",
+      "type": "object",
+      "properties": {
+        "firmName": { "type": "string", "maxLength": 120 },
+        "address": { "type": "string", "maxLength": 400 },
+        "mobile": { "type": "string", "maxLength": 30 },
+        "gstin": { "type": "string", "maxLength": 30 },
+        "gstEnabled": { "type": "boolean" },
+        "gstPct": { "type": "number" },
+        "nextQuotationSeq": { "type": "integer" },
+        "seededFromPdf": { "type": "boolean" },
+        "priceListLabel": { "type": "string", "maxLength": 160 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["firmName", "address", "mobile", "gstin", "gstEnabled", "gstPct", "nextQuotationSeq", "seededFromPdf", "priceListLabel", "updatedAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "V-belt section category with default discount percentage",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 40 },
+        "defaultDiscount": { "type": "number" },
+        "sortOrder": { "type": "number" }
+      },
+      "required": ["id", "name", "defaultDiscount", "sortOrder"]
+    },
+    "BeltItem": {
+      "title": "BeltItem",
+      "description": "Individual V-belt size, list price, stock quantity, and optional item discount",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": { "type": "string", "maxLength": 40 },
+        "size": { "type": "string", "maxLength": 40 },
+        "sizeNum": { "type": "number" },
+        "listPrice": { "type": "number" },
+        "stockQty": { "type": "number" },
+        "lowStockLevel": { "type": "number" },
+        "itemDiscount": { "type": "number" },
+        "note": { "type": "string", "maxLength": 200 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "category", "size", "sizeNum", "listPrice", "stockQty", "lowStockLevel"]
+    },
+    "Quotation": {
+      "title": "Quotation",
+      "description": "Saved or cancelled customer quotation with locked historical rates and discounts",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "number": { "type": "string", "maxLength": 30 },
+        "seq": { "type": "integer" },
+        "date": { "type": "string", "maxLength": 40 },
+        "customerName": { "type": "string", "maxLength": 140 },
+        "customerMobile": { "type": "string", "maxLength": 30 },
+        "lines": { "type": "array" },
+        "subtotal": { "type": "number" },
+        "gstEnabled": { "type": "boolean" },
+        "gstPct": { "type": "number" },
+        "gstAmount": { "type": "number" },
+        "total": { "type": "number" },
+        "status": { "type": "string", "enum": ["saved", "cancelled"] },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "number", "seq", "date", "customerName", "customerMobile", "lines", "subtotal", "gstEnabled", "gstPct", "gstAmount", "total", "status", "createdAt", "updatedAt"]
+    },
+    "StockHistoryEntry": {
+      "title": "StockHistoryEntry",
+      "description": "Audit log entry for every stock in/out movement",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "itemId": { "type": "string", "maxLength": 80 },
+        "category": { "type": "string", "maxLength": 40 },
+        "size": { "type": "string", "maxLength": 40 },
+        "qtyChange": { "type": "number" },
+        "previousQty": { "type": "number" },
+        "newQty": { "type": "number" },
+        "reason": { "type": "string", "enum": ["quotation_saved", "quotation_edited", "quotation_cancelled", "stock_in", "stock_adjust", "bulk_entry"] },
+        "note": { "type": "string", "maxLength": 240 },
+        "quotationNumber": { "type": "string", "maxLength": 30 },
+        "date": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "itemId", "category", "size", "qtyChange", "previousQty", "newQty", "reason", "note", "date"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/meta/settings": {
+      "schema": { "$ref": "FirmSettings" },
+      "description": "Owner firm settings, GST config, and quotation numbering sequence"
+    },
+    "/users/{userId}/categories/{categoryId}": {
+      "schema": { "$ref": "Category" },
+      "description": "V-belt categories (A, B, C, D, plus custom) and default discounts"
+    },
+    "/users/{userId}/items/{itemId}": {
+      "schema": { "$ref": "BeltItem" },
+      "description": "V-belt catalog items with list price, stock quantity, and optional discount"
+    },
+    "/users/{userId}/quotations/{quotationId}": {
+      "schema": { "$ref": "Quotation" },
+      "description": "Historical customer quotations with locked line rates"
+    },
+    "/users/{userId}/stockHistory/{entryId}": {
+      "schema": { "$ref": "StockHistoryEntry" },
+      "description": "Immutable stock movement history"
+    }
+  }
+}
